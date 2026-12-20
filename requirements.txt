@@ -1,11 +1,13 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 streamlit
-pandas
-numpy
 altair
-joblib
-scikit-learn
+joblib==1.6.0
+numpy==2.5.4
+pandas
+jinja2
+scikit-learn==1.9.1
 torch
 transformers
 peft
 safetensors
+sentencepiece
