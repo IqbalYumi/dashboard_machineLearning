@@ -3,6 +3,9 @@ import re
 from collections import Counter
 from pathlib import Path
 
+import traceback
+from unittest.mock import patch
+
 import altair as alt
 import joblib
 import numpy as np
@@ -900,8 +903,16 @@ def load_all_models():
     tok_source = str(LORA_DIR) if (LORA_DIR / "tokenizer_config.json").exists() else base_model_name
     tokenizer = AutoTokenizer.from_pretrained(tok_source)
 
-    base_encoder = AutoModel.from_pretrained(base_model_name)
-    bert_lora = PeftModel.from_pretrained(base_encoder, str(LORA_DIR))
+    _orig_torch_load = torch.load
+
+    def _torch_load_legacy(*args, **kwargs):
+        kwargs["weights_only"] = False
+        return _orig_torch_load(*args, **kwargs)
+
+    # Sementara izinkan format non-zipfile untuk checkpoint tepercaya (IndoBERT & LoRA)
+    with patch("torch.load", _torch_load_legacy):
+        base_encoder = AutoModel.from_pretrained(base_model_name)
+        bert_lora = PeftModel.from_pretrained(base_encoder, str(LORA_DIR))
     bert_lora.to(DEVICE).eval()
 
     heads_sd = torch.load(HEADS_PATH, map_location=DEVICE, weights_only=False)
@@ -925,7 +936,6 @@ def load_all_models():
         "bert_in_features": bert_in_features,
     }
     return dt_model, bilstm_model, (tokenizer, bert_lora, bert_heads), meta
-
 
 @st.cache_data(show_spinner=False)
 def load_dataset(path_str: str) -> pd.DataFrame | None:
